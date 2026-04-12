@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NetPulse - Network Performance Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="ShapeGrid.css">
+    <style>
+        body { font-family: 'Courier New', Courier, monospace; background-color: #0a192f; }
+        .gauge-container {
+            position: relative;
+            width: 100%;
+            height: 20px;
+            background: #1e293b; /* slate-800 */
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        .gauge-bar {
+            height: 100%;
+            width: 0%;
+            transition: width 1s ease-in-out, background-color 0.5s;
+        }
+    </style>
+</head>
+<body class="text-slate-300 min-h-screen p-6 relative">
+
+    <canvas id="shapegrid-canvas" class="shapegrid-canvas"></canvas>
+
+    <div class="max-w-5xl mx-auto space-y-6 flex flex-col relative z-10 pass-through">
+        <!-- Header -->
+        <header class="flex justify-between items-center bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-lg">
+            <div>
+                <h1 class="text-3xl font-bold text-cyan-400 tracking-wider">NETPULSE</h1>
+                <p class="text-sm mt-2 text-slate-400" id="isp-info">ISP: Retrieving...</p>
+            </div>
+            <div class="text-right">
+                <div class="text-xs uppercase text-slate-500 font-bold mb-1">Health Score</div>
+                <div class="text-4xl font-bold text-green-400" id="health-score">--</div>
+            </div>
+        </header>
+
+        <!-- Controls -->
+        <div class="flex gap-4">
+            <button id="btn-start" class="btn-animated btn-primary flex-1 bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-3 px-6 rounded-lg shadow-lg transition tracking-widest uppercase">
+                Start Test
+            </button>
+            <button id="btn-reset" class="btn-animated btn-secondary bg-red-900/40 hover:bg-red-800 text-red-200 font-bold py-3 px-6 rounded-lg transition tracking-widest uppercase border border-red-800/50 shadow-lg">
+                Reset
+            </button>
+            <a href="/export-csv" class="btn-animated btn-secondary bg-slate-700 hover:bg-slate-600 text-slate-100 font-bold py-3 px-6 rounded-lg transition tracking-widest uppercase items-center flex justify-center shadow-lg">
+                CSV
+            </a>
+            <button id="btn-auto" class="btn-animated btn-secondary bg-slate-700 hover:bg-slate-600 text-slate-100 font-bold py-3 px-6 rounded-lg transition tracking-widest uppercase">
+                Auto: OFF
+            </button>
+        </div>
+
+        <!-- Current Results -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <!-- Ping -->
+            <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-lg flex flex-col justify-between">
+                <div>
+                    <h2 class="text-slate-500 uppercase font-bold text-sm">Latency (Ping)</h2>
+                    <div class="text-4xl font-light text-slate-100 mt-2"><span id="val-ping">--</span> <span class="text-lg text-slate-500">ms</span></div>
+                </div>
+                <div class="mt-6 space-y-2">
+                    <div class="flex justify-between text-xs text-slate-400">
+                        <span>Status</span>
+                        <span id="status-ping" class="font-bold">--</span>
+                    </div>
+                    <div class="gauge-container">
+                        <div id="bar-ping" class="gauge-bar bg-slate-500"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Download -->
+            <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-lg flex flex-col justify-between">
+                <div>
+                    <h2 class="text-slate-500 uppercase font-bold text-sm">Download</h2>
+                    <div class="text-4xl font-light text-slate-100 mt-2"><span id="val-dl">--</span> <span class="text-lg text-slate-500">Mbps</span></div>
+                </div>
+                <div class="mt-6 space-y-2">
+                    <div class="flex justify-between text-xs text-slate-400">
+                        <span>Status</span>
+                        <span id="status-dl" class="font-bold">--</span>
+                    </div>
+                    <div class="gauge-container">
+                        <div id="bar-dl" class="gauge-bar bg-slate-500"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Upload -->
+            <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-lg flex flex-col justify-between">
+                <div>
+                    <h2 class="text-slate-500 uppercase font-bold text-sm">Upload</h2>
+                    <div class="text-4xl font-light text-slate-100 mt-2"><span id="val-ul">--</span> <span class="text-lg text-slate-500">Mbps</span></div>
+                </div>
+                <div class="mt-6 space-y-2">
+                    <div class="flex justify-between text-xs text-slate-400">
+                        <span>Status</span>
+                        <span id="status-ul" class="font-bold">--</span>
+                    </div>
+                    <div class="gauge-container">
+                        <div id="bar-ul" class="gauge-bar bg-slate-500"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- History Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 flex-1">
+            <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-lg h-64 relative">
+                <h2 class="text-slate-500 uppercase font-bold text-sm mb-4">Throughput History (Mbps)</h2>
+                <canvas id="chart-speed"></canvas>
+            </div>
+            <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-lg h-64 relative">
+                <h2 class="text-slate-500 uppercase font-bold text-sm mb-4">Latency History (ms)</h2>
+                <canvas id="chart-ping"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script src="ShapeGrid.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

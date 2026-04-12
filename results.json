@@ -1,0 +1,42 @@
+[
+  {
+    "timestamp": "2026-04-12T17:51:50.193Z",
+    "ping": 658,
+    "downloadSpeed": "6.27",
+    "uploadSpeed": "1.12",
+    "isp": "Gatik Business Solutions",
+    "score": 30
+  },
+  {
+    "timestamp": "2026-04-12T17:52:07.351Z",
+    "ping": 272,
+    "downloadSpeed": "2.86",
+    "uploadSpeed": "1.12",
+    "isp": "Unknown",
+    "score": 30
+  },
+  {
+    "timestamp": "2026-04-12T17:52:10.183Z",
+    "ping": 327,
+    "downloadSpeed": "2.43",
+    "uploadSpeed": "1.12",
+    "isp": "Gatik Business Solutions",
+    "score": 30
+  },
+  {
+    "timestamp": "2026-04-12T17:56:50.294Z",
+    "ping": 196,
+    "downloadSpeed": "33.77",
+    "uploadSpeed": "1.25",
+    "isp": "Gatik Business Solutions",
+    "score": 45
+  },
+  {
+    "timestamp": "2026-04-12T18:01:54.882Z",
+    "ping": 772,
+    "downloadSpeed": "15.87",
+    "uploadSpeed": "1.05",
+    "isp": "Gatik Business Solutions",
+    "score": 45
+  }
+]
