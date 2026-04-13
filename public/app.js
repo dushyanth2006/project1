@@ -28,6 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('btn-start').addEventListener('click', startTest);
     document.getElementById('btn-reset').addEventListener('click', resetDashboard);
+    document.getElementById('btn-export').addEventListener('click', exportCSV);
     
     document.getElementById('btn-auto').addEventListener('click', (e) => {
         if (autoTestInterval) {
@@ -88,14 +89,24 @@ function initCharts() {
     });
 }
 
-async function fetchResults() {
+const STORAGE_KEY = 'netpulse_results';
+
+function getResults() {
     try {
-        const res = await fetch('/results');
-        const data = await res.json();
-        updateDashboard(data);
+        const data = localStorage.getItem(STORAGE_KEY);
+        return data ? JSON.parse(data) : [];
     } catch (e) {
-        console.error('Failed to fetch results', e);
+        return [];
     }
+}
+
+function saveResults(results) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(results));
+}
+
+async function fetchResults() {
+    const data = getResults();
+    updateDashboard(data);
 }
 
 async function startTest() {
@@ -106,10 +117,74 @@ async function startTest() {
     btn.classList.add('opacity-50', 'animate-pulse');
 
     try {
-        await fetch('/start-test', { method: 'POST' });
+        // 1. ISP Focus
+        let isp = 'Unknown';
+        try {
+            const ipData = await fetch('https://ipapi.co/json/');
+            const ipJson = await ipData.json();
+            if (ipJson.org) isp = ipJson.org;
+        } catch(e) { console.error('ISP Check failed', e); }
+
+        // 2. Ping Test (via image load)
+        const pingStart = Date.now();
+        await new Promise(r => {
+            const img = new Image();
+            img.onload = r;
+            img.onerror = r;
+            img.src = `https://www.google.com/favicon.ico?${Date.now()}`;
+        });
+        const pingEnd = Date.now();
+        const ping = pingEnd - pingStart;
+
+        // 3. Download Test
+        const dlStart = Date.now();
+        const dlBytes = 5 * 1024 * 1024; // 5MB approx
+        await fetch(`https://speed.cloudflare.com/__down?bytes=${dlBytes}`, { cache: 'no-store' }).catch(() => {});
+        const dlEnd = Date.now();
+        const dlDuration = (dlEnd - dlStart) / 1000;
+        const dlMbps = dlDuration > 0 ? ((dlBytes * 8) / 1000000) / dlDuration : 0;
+
+        // 4. Upload Test
+        const ulStart = Date.now();
+        const ulBytes = 2 * 1024 * 1024; // 2MB
+        const payload = 'A'.repeat(ulBytes);
+        await fetch('https://httpbin.org/post', {
+            method: 'POST',
+            body: payload
+        }).catch(() => {});
+        const ulEnd = Date.now();
+        const ulDuration = (ulEnd - ulStart) / 1000;
+        const ulMbps = ulDuration > 0 ? ((ulBytes * 8) / 1000000) / ulDuration : 0;
+        
+        // Calculate Score
+        let score = 100;
+        if (ping > 100) score -= 20;
+        else if (ping > 50) score -= 10;
+        if (dlMbps < 10) score -= 30;
+        else if (dlMbps < 50) score -= 15;
+        if (ulMbps < 5) score -= 20;
+        else if (ulMbps < 10) score -= 10;
+        score = Math.max(0, score);
+        
+        const testResult = {
+            timestamp: new Date().toISOString(),
+            ping,
+            downloadSpeed: dlMbps.toFixed(2),
+            uploadSpeed: ulMbps.toFixed(2),
+            isp,
+            score
+        };
+
+        const results = getResults();
+        results.push(testResult);
+        if (results.length > 10) results.shift();
+        saveResults(results);
+        
         await fetchResults();
+
     } catch (e) {
         alert('Test failed');
+        console.error(e);
     } finally {
         btn.innerText = originalText;
         btn.disabled = false;
@@ -166,7 +241,7 @@ async function resetDashboard() {
     if (!confirm("Are you sure you want to clear all test history?")) return;
     
     try {
-        await fetch('/reset', { method: 'POST' });
+        saveResults([]);
         
         // Reset UI manually
         document.getElementById('isp-info').innerText = 'ISP: Unknown';
@@ -204,4 +279,28 @@ function updateCharts(results) {
     chartPing.data.labels = labels;
     chartPing.data.datasets[0].data = pingData;
     chartPing.update();
+}
+
+function exportCSV(e) {
+    if (e) e.preventDefault();
+    const results = getResults();
+    if (results.length === 0) {
+        alert('No results to export');
+        return;
+    }
+    const header = ['Timestamp', 'Ping (ms)', 'Download Speed (Mbps)', 'Upload Speed (Mbps)', 'ISP', 'Health Score'];
+    const rows = results.map(r => [
+        r.timestamp, r.ping, r.downloadSpeed, r.uploadSpeed, `"${r.isp || ''}"`, r.score
+    ]);
+    const csvContent = [header.join(','), ...rows.map(row => row.join(','))].join('\n');
+    
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'netpulse_results.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
 }
